@@ -45,6 +45,11 @@ export class ChatController {
             fileNames as FilesNameMessages,
         );
 
-        this.chatReolver.messagePublishApi(message, notification, chatBody.roomId, chatBody.userId);
+        await this.chatReolver.messagePublishApi(
+            message,
+            notification,
+            chatBody.roomId,
+            chatBody.userId,
+        );
     }
 }

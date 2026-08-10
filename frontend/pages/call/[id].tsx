@@ -28,6 +28,7 @@ import { BackPort } from '../../config';
 import styles from '../../styles/Call.module.scss';
 import CallFooter from '../../components/element/CallFooter/CallFooter';
 import CallHeader from '../../components/element/CallHeader/CallHeader';
+import ErrorCallModal from '../../components/ui/modal/ErrorCallModal';
 import MicOffIcon from '@mui/icons-material/MicOff';
 
 const VideoWrapper = styled(Box)(({ theme }) => ({
@@ -61,6 +62,7 @@ const CallPage = () => {
     const [offVideo, setOffVideo] = useState(router.query.usingVideo === 'false');
     const [offMicroFrend, setOffMicroFrend] = useState(false);
     const [offVideoFrend, setOffVideoFrend] = useState(router.query.usingVideo === 'false');
+    const [callErr, setCallErr] = useState<string | null>(null);
 
     const createOffer = async () => {
         createtOfferIsWork.current = true;
@@ -109,14 +111,19 @@ const CallPage = () => {
                             userId: frend?.id!,
                         },
                     },
-                });
+                }).catch((e) => console.error('Failed to send the ice candidate', e));
         };
 
         if (router.query.type === CallType.OFFER) {
             const interval = setInterval(async () => {
                 if (createtOfferIsWork.current) return;
                 if (connected.current) clearInterval(interval);
-                await createOffer();
+                try {
+                    await createOffer();
+                } catch (e) {
+                    createtOfferIsWork.current = false;
+                    console.error('Failed to create the offer', e);
+                }
             }, 500);
         }
         if (router.query.type === CallType.ANSWER) {
@@ -126,7 +133,7 @@ const CallPage = () => {
                     variables: {
                         userId: frend?.id!,
                     },
-                });
+                }).catch((e) => console.error('Failed to answer the call', e));
             }, 500);
         }
     };
@@ -138,28 +145,33 @@ const CallPage = () => {
         onData: async (options) => {
             const { connection, payload } = options.data.data?.newCreateOffer!;
             if (connection === TypeCreate.Offer) {
-                const offer: RTCSessionDescriptionInit = JSON.parse(payload);
-                await pc.current.setRemoteDescription(new RTCSessionDescription(offer));
+                try {
+                    const offer: RTCSessionDescriptionInit = JSON.parse(payload);
+                    await pc.current.setRemoteDescription(new RTCSessionDescription(offer));
 
-                const answer = await pc.current.createAnswer();
-                await pc.current.setLocalDescription(new RTCSessionDescription(answer));
+                    const answer = await pc.current.createAnswer();
+                    await pc.current.setLocalDescription(new RTCSessionDescription(answer));
 
-                await createOffetMutation({
-                    variables: {
-                        createOfferInput: {
-                            userId: frend?.id!,
-                            payload: JSON.stringify(answer),
-                            connection: TypeCreate.Answer,
+                    await createOffetMutation({
+                        variables: {
+                            createOfferInput: {
+                                userId: frend?.id!,
+                                payload: JSON.stringify(answer),
+                                connection: TypeCreate.Answer,
+                            },
                         },
-                    },
-                });
+                    });
+                } catch (e) {
+                    console.error('Failed to answer the offer', e);
+                    setCallErr('Не удалось установить соединение с собеседником');
+                }
             } else if (connection === TypeCreate.Answer) {
                 try {
                     const answer: RTCSessionDescriptionInit = JSON.parse(payload);
-                    // Тут происходит ошибка, которая ниначно не влияет, не понял как исправить
+                    // Ошибка возможна, если ответ пришел в неподходящем состоянии соединения
                     await pc.current.setRemoteDescription(new RTCSessionDescription(answer));
                 } catch (e) {
-                    console.log(e);
+                    console.error('Failed to apply the remote answer', e);
                 }
             }
         },
@@ -173,7 +185,7 @@ const CallPage = () => {
                     new RTCIceCandidate(JSON.parse(option.data.data?.newCreateCandidate!)),
                 );
             } catch (e) {
-                console.log(e);
+                console.error('Failed to add the ice candidate', e);
             }
         },
     });
@@ -213,20 +225,16 @@ const CallPage = () => {
         if (!offVideo) {
             videoTrack!.enabled = false;
             setOffVideo(true);
-            changeVideo({
-                variables: {
-                    userId: frend?.id!,
-                },
-            });
         } else {
             videoTrack!.enabled = true;
             setOffVideo(false);
-            changeVideo({
-                variables: {
-                    userId: frend?.id!,
-                },
-            });
         }
+
+        changeVideo({
+            variables: {
+                userId: frend?.id!,
+            },
+        }).catch((e) => console.error('Failed to notify about the video change', e));
     };
 
     const toggleMicro = () => {
@@ -234,20 +242,16 @@ const CallPage = () => {
         if (audioTrack?.enabled) {
             audioTrack.enabled = false;
             setOffMicro(true);
-            changeMicro({
-                variables: {
-                    userId: frend?.id!,
-                },
-            });
         } else {
             audioTrack!.enabled = true;
             setOffMicro(false);
-            changeMicro({
-                variables: {
-                    userId: frend?.id!,
-                },
-            });
         }
+
+        changeMicro({
+            variables: {
+                userId: frend?.id!,
+            },
+        }).catch((e) => console.error('Failed to notify about the micro change', e));
     };
 
     const leaveCall = () => {
@@ -255,16 +259,20 @@ const CallPage = () => {
             variables: {
                 userId: frend?.id!,
             },
-        });
+        }).catch((e) => console.error('Failed to leave the call', e));
         router.back();
     };
 
     useEffect(() => {
-        initPc();
+        initPc().catch((e) => {
+            console.error('Failed to initialize the call', e);
+            setCallErr('Не удалось начать звонок, проверьте камеру и микрофон');
+        });
     }, []);
 
     return (
         <div className={styles.CallWrapper}>
+            {callErr && <ErrorCallModal onClose={leaveCall}>{callErr}</ErrorCallModal>}
             <Head>
                 <title>Звонок {frend?.login}</title>
             </Head>

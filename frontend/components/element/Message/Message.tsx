@@ -43,13 +43,6 @@ const Message: FC<{ message: MessageType }> = ({ message }) => {
                 right: window.scrollX + document.documentElement.clientWidth,
                 bottom: window.scrollY + document.documentElement.clientHeight,
             };
-        console.log(
-            targetPosition.bottom > windowPosition.top && // Если позиция нижней части элемента больше позиции верхней чайти окна, то элемент виден сверху
-                targetPosition.top < windowPosition.bottom && // Если позиция верхней части элемента меньше позиции нижней чайти окна, то элемент виден снизу
-                targetPosition.right > windowPosition.left && // Если позиция правой стороны элемента больше позиции левой части окна, то элемент виден слева
-                targetPosition.left < windowPosition.right,
-        );
-
         if (
             targetPosition.bottom > windowPosition.top && // Если позиция нижней части элемента больше позиции верхней чайти окна, то элемент виден сверху
             targetPosition.top < windowPosition.bottom && // Если позиция верхней части элемента меньше позиции нижней чайти окна, то элемент виден снизу
@@ -63,14 +56,18 @@ const Message: FC<{ message: MessageType }> = ({ message }) => {
                     const messageArr = notif?.messages_id!.reduce((arr: any[], mess) => {
                         if (mess === message?.id) {
                             (async () => {
-                                await deleteNotification({
-                                    variables: {
-                                        deleteInputNotification: {
-                                            messageId: mess,
-                                            notificationId: notif.id,
+                                try {
+                                    await deleteNotification({
+                                        variables: {
+                                            deleteInputNotification: {
+                                                messageId: mess,
+                                                notificationId: notif.id,
+                                            },
                                         },
-                                    },
-                                });
+                                    });
+                                } catch (e) {
+                                    console.error('Failed to delete the notification', e);
+                                }
                             })();
                             return [...arr];
                         }
@@ -109,18 +106,22 @@ const Message: FC<{ message: MessageType }> = ({ message }) => {
         };
     }, [messageRef.current]);
 
-    const downloadFile = (file: { basicName: string; generateName: string }) => {
-        fetch(BackPort + 'img/messages_file/' + file.generateName)
-            .then((response) => response.blob())
-            .then((blob) => {
-                const blobUrl = URL.createObjectURL(new Blob([blob]));
-                const tag = document.createElement('a');
-                tag.href = blobUrl;
-                tag.setAttribute('download', file.basicName);
-                document.body.appendChild(tag);
-                tag.click();
-                tag.remove();
-            });
+    const downloadFile = async (file: { basicName: string; generateName: string }) => {
+        try {
+            const response = await fetch(BackPort + 'img/messages_file/' + file.generateName);
+
+            if (!response.ok) throw new Error('Unexpected status ' + response.status);
+
+            const blobUrl = URL.createObjectURL(new Blob([await response.blob()]));
+            const tag = document.createElement('a');
+            tag.href = blobUrl;
+            tag.setAttribute('download', file.basicName);
+            document.body.appendChild(tag);
+            tag.click();
+            tag.remove();
+        } catch (e) {
+            console.error('Failed to download the file ' + file.basicName, e);
+        }
     };
 
     return (

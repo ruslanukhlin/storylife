@@ -23,9 +23,9 @@ export class CallResolver {
     ) {}
 
     @Mutation()
-    createOffer(@Args('createOfferInput') createOfferInput: CreateOfferInput) {
+    async createOffer(@Args('createOfferInput') createOfferInput: CreateOfferInput) {
         const { userId, ...result } = createOfferInput;
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.CREATE_OFFER + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.CREATE_OFFER + userId, {
             newCreateOffer: result,
         });
         return 'success';
@@ -37,10 +37,15 @@ export class CallResolver {
     }
 
     @Mutation()
-    createCandidate(@Args('createCandidateInput') createCandidateInput: CreateCandidateInput) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.CREATE_CANDIDATE + createCandidateInput.userId, {
-            newCreateOffer: createCandidateInput.candidate,
-        });
+    async createCandidate(
+        @Args('createCandidateInput') createCandidateInput: CreateCandidateInput,
+    ) {
+        await this.pubSub.publish(
+            SUBSCRIPTIONS_EVENT.CREATE_CANDIDATE + createCandidateInput.userId,
+            {
+                newCreateOffer: createCandidateInput.candidate,
+            },
+        );
         return 'success';
     }
 
@@ -50,8 +55,8 @@ export class CallResolver {
     }
 
     @Mutation()
-    answerOnCallPage(@Args('userId') userId: string) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.ANSWE_ON_CALLPAGE + userId, {
+    async answerOnCallPage(@Args('userId') userId: string) {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.ANSWE_ON_CALLPAGE + userId, {
             newAnswerOnCallPage: userId,
         });
         return 'success';
@@ -65,7 +70,7 @@ export class CallResolver {
     @Mutation()
     async leaveCall(@CurrentUser() currentUser: ICurrentUser, @Args('userId') userId: string) {
         await this.callService.removeCallStatusUsers(currentUser.id, userId);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.LEAVE_CALL + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.LEAVE_CALL + userId, {
             newLeaveCall: userId,
         });
         return 'success';
@@ -78,7 +83,7 @@ export class CallResolver {
 
     @Mutation()
     async changeVideo(@Args('userId') userId: string) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.CHANGE_VIDEO + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.CHANGE_VIDEO + userId, {
             newChangeVideo: userId,
         });
         return 'success';
@@ -91,7 +96,7 @@ export class CallResolver {
 
     @Mutation()
     async changeAudio(@Args('userId') userId: string) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.CHANGE_AUDIO + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.CHANGE_AUDIO + userId, {
             newChangeAudio: userId,
         });
         return 'success';

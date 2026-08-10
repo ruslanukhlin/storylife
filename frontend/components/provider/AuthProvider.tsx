@@ -18,17 +18,24 @@ const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     const [getChats] = useGetCurrentUserChatsLazyQuery();
 
     const getUserRequest = async () => {
-        const { data } = await getCurrentUser();
-        const chatsResult = await getChats();
+        try {
+            const { data } = await getCurrentUser();
+            const chatsResult = await getChats();
 
-        if (data && chatsResult.data) {
-            const { message_notifications, ...user } = data.getCurrentUser;
-            userData(user);
-            chatData(chatsResult.data?.getCurrentUser.chats);
-            notificationData(message_notifications);
-            if (localStorage.getItem('auth_token')) authToken(localStorage.getItem('auth_token')!);
+            if (data && chatsResult.data) {
+                const { message_notifications, ...user } = data.getCurrentUser;
+                userData(user);
+                chatData(chatsResult.data?.getCurrentUser.chats);
+                notificationData(message_notifications);
+                if (localStorage.getItem('auth_token'))
+                    authToken(localStorage.getItem('auth_token')!);
+            }
+        } catch (e) {
+            console.error('Failed to load the current user', e);
+            userData(null);
+        } finally {
+            setDownload(true);
         }
-        setDownload(true);
     };
 
     useEffect(() => {

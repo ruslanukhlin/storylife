@@ -5,6 +5,7 @@ import {
     WebSocketServer,
 } from '@nestjs/websockets';
 import { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets/interfaces/hooks';
+import { Logger } from '@nestjs/common';
 import { UserService } from './user.service';
 
 @WebSocketGateway(4000, {
@@ -13,6 +14,8 @@ import { UserService } from './user.service';
     },
 })
 export class AppGateway implements OnGatewayConnection, OnGatewayDisconnect {
+    private readonly logger = new Logger(AppGateway.name);
+
     constructor(private readonly userService: UserService) {}
 
     @WebSocketServer()
@@ -23,17 +26,27 @@ export class AppGateway implements OnGatewayConnection, OnGatewayDisconnect {
         socket.join(data.userId);
     }
 
-    handleConnection(client: any) {
-        this.userService.updateOnlineStatus(client.handshake.query.userId, true);
-        client
-            .in(client.handshake.query.userId)
-            .emit('ChangeOnline', true, client.handshake.query.userId);
+    async handleConnection(client: any) {
+        await this.changeOnlineStatus(client, true);
     }
 
-    handleDisconnect(client: any) {
-        this.userService.updateOnlineStatus(client.handshake.query.userId, false);
-        client
-            .in(client.handshake.query.userId)
-            .emit('ChangeOnline', false, client.handshake.query.userId);
+    async handleDisconnect(client: any) {
+        await this.changeOnlineStatus(client, false);
+    }
+
+    private async changeOnlineStatus(client: any, online: boolean) {
+        const userId = client.handshake.query.userId;
+
+        try {
+            await this.userService.updateOnlineStatus(userId, online);
+        } catch (e) {
+            this.logger.error(
+                `Failed to set online status ${online} for user ${userId}`,
+                e instanceof Error ? e.stack : e,
+            );
+            return;
+        }
+
+        client.in(userId).emit('ChangeOnline', online, userId);
     }
 }

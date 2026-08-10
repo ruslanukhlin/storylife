@@ -8,9 +8,9 @@ import styles from './PostForm.module.scss';
 const PostForm = () => {
     const [nameImage, setNameImage] = useState<String>();
     const [createPost] = useCreatePostMutation();
-    const [errorRequest, setErrorRequest] = useState(false);
+    const [errorRequest, setErrorRequest] = useState<string | null>(null);
 
-    const closeRequestErrorInfo = () => setErrorRequest(false);
+    const closeRequestErrorInfo = () => setErrorRequest(null);
 
     const formik = useFormik({
         validateOnChange: false,
@@ -21,7 +21,13 @@ const PostForm = () => {
                 const file: File = image as unknown as File;
                 const reader = new FileReader();
                 reader.readAsDataURL(file);
+                reader.onerror = () => {
+                    console.error('Failed to read the post image', reader.error);
+                    setErrorRequest('Не удалось прочитать файл');
+                    setNameImage(undefined);
+                };
                 reader.onloadend = async function () {
+                    if (reader.error) return;
                     try {
                         await createPost({
                             variables: {
@@ -32,21 +38,31 @@ const PostForm = () => {
                                 },
                             },
                         });
-                    } catch {
-                        setErrorRequest(true);
+                    } catch (e) {
+                        console.error('Failed to create the post', e);
+                        setErrorRequest(
+                            'Не удалось создать запись, возможно фотография слишком большая',
+                        );
                         setNameImage(undefined);
                     }
                 };
-            } else
-                createPost({
-                    variables: {
-                        createPost: {
-                            img: null,
-                            title,
-                            description,
+            } else {
+                try {
+                    await createPost({
+                        variables: {
+                            createPost: {
+                                img: null,
+                                title,
+                                description,
+                            },
                         },
-                    },
-                });
+                    });
+                } catch (e) {
+                    console.error('Failed to create the post', e);
+                    setErrorRequest('Не удалось создать запись');
+                    return;
+                }
+            }
             resetForm();
             setNameImage(undefined);
         },
@@ -70,7 +86,7 @@ const PostForm = () => {
         <form onSubmit={formik.handleSubmit}>
             <Snackbar
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-                open={errorRequest}
+                open={!!errorRequest}
                 autoHideDuration={6000}
                 onClose={closeRequestErrorInfo}>
                 <Alert
@@ -78,7 +94,7 @@ const PostForm = () => {
                     variant="filled"
                     severity="error"
                     sx={{ width: '100%' }}>
-                    Фотография слишком большая
+                    {errorRequest}
                 </Alert>
             </Snackbar>
             <Box

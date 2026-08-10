@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { useContainer } from 'class-validator';
 import { AppModule } from './app.module';
@@ -14,4 +15,7 @@ async function bootstrap() {
     await app.listen(5000);
 }
 
-bootstrap();
+bootstrap().catch((e) => {
+    new Logger('Bootstrap').error('Failed to start the application', e?.stack ?? e);
+    process.exit(1);
+});

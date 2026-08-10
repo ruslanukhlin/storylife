@@ -17,7 +17,8 @@ export class CustomValidationPipe implements PipeTransform<any> {
             const errMessages = errors.reduce(
                 (objErr, validErr) => ({
                     ...objErr,
-                    [validErr.property]: Object.values(validErr.constraints)[0],
+                    [validErr.property]:
+                        Object.values(validErr.constraints ?? {})[0] ?? 'is invalid',
                 }),
                 {},
             );

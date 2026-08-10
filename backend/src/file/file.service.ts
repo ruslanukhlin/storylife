@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as fs from 'fs';
 import { v4 } from 'uuid';
 import * as path from 'path';
@@ -18,10 +18,18 @@ export type FilesNameMessages = Array<{ basicName: string; generateName: string 
 
 type FilesName = FilesNameMessages | string[];
 
+const DATA_URL_PATTERN = /^data:[a-z]+\/([a-z0-9.+-]+);base64,(.+)$/i;
+
 @Injectable()
 export class FileService {
     saveFile(img: string, type: FileResourceEnum) {
-        const fileExpansion = img.substring(img.indexOf('/') + 1, img.indexOf(';'));
+        const dataUrl = DATA_URL_PATTERN.exec(img);
+
+        if (!dataUrl) {
+            throw new BadRequestException('Expected a base64 encoded data url');
+        }
+
+        const [, fileExpansion, imageFormatBase64] = dataUrl;
 
         const fileName = v4() + '.' + fileExpansion;
         const filePath = path.resolve(__dirname, '..', '..', 'public', 'img', type.toLowerCase());
@@ -29,8 +37,6 @@ export class FileService {
         if (!fs.existsSync(filePath)) {
             fs.mkdirSync(filePath, { recursive: true });
         }
-
-        const imageFormatBase64 = img.split(',', 2)[1];
 
         fs.writeFileSync(path.resolve(filePath, fileName), imageFormatBase64, {
             encoding: 'base64',

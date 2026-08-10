@@ -13,12 +13,12 @@ export class AuthService {
 
     async validateUser(phone: string, password: string) {
         const user = await this.userService.findOneField(phone, 'phone');
-        const checkPassword = bcrypt.compareSync(password, user.password);
-        if (user && checkPassword) {
-            const { password, ...result } = user;
-            return result;
-        }
-        return null;
+        if (!user) return null;
+
+        if (!bcrypt.compareSync(password, user.password)) return null;
+
+        const { password: _password, ...result } = user;
+        return result;
     }
 
     async login(user: User) {
@@ -29,6 +29,6 @@ export class AuthService {
     }
 
     getToketPayload(token: string) {
-        this.jwtService.decode(token);
+        return this.jwtService.decode(token);
     }
 }

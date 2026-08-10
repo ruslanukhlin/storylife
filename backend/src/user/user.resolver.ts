@@ -43,15 +43,11 @@ export class UserResolver {
 
     @Mutation()
     async setAvatar(@CurrentUser() currentUser: ICurrentUser, @Args('avatar') avatar: string) {
-        try {
-            const fileName = await this.userService.setAvatar(currentUser.id, avatar);
-            this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_AVATAR + currentUser.id, {
-                newAvatar: fileName,
-            });
-            return 'success';
-        } catch {
-            return 'error';
-        }
+        const fileName = await this.userService.setAvatar(currentUser.id, avatar);
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_AVATAR + currentUser.id, {
+            newAvatar: fileName,
+        });
+        return 'success';
     }
 
     @Subscription()
@@ -61,15 +57,11 @@ export class UserResolver {
 
     @Mutation()
     async setBg(@CurrentUser() currentUser: ICurrentUser, @Args('bg') bg: string) {
-        try {
-            const fileName = await this.userService.setBg(currentUser.id, bg);
-            this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_BG + currentUser.id, {
-                newBg: fileName,
-            });
-            return 'success';
-        } catch {
-            return 'error';
-        }
+        const fileName = await this.userService.setBg(currentUser.id, bg);
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_BG + currentUser.id, {
+            newBg: fileName,
+        });
+        return 'success';
     }
 
     @Subscription()
@@ -83,7 +75,7 @@ export class UserResolver {
         @Args('editUser') editUser: EditUserInput,
     ) {
         const updateUser = await this.userService.editUser(currentUser.id, editUser);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.EDIT_USER + currentUser.id, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.EDIT_USER + currentUser.id, {
             newEditUser: updateUser,
         });
         return 'success';
@@ -94,8 +86,8 @@ export class UserResolver {
         return this.pubSub.asyncIterator(SUBSCRIPTIONS_EVENT.EDIT_USER + userId);
     }
 
-    startSubsctibeGallery(userId: string, filesName: string[]) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_GALLERY + userId, {
+    async startSubsctibeGallery(userId: string, filesName: string[]) {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_GALLERY + userId, {
             newGallery: filesName,
         });
     }
@@ -111,7 +103,7 @@ export class UserResolver {
         @Args('imgName') imgName: string,
     ) {
         await this.userService.deleteGallery(currentUser.id, imgName);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.DELETE_IMG_GALLERY + currentUser.id, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.DELETE_IMG_GALLERY + currentUser.id, {
             newDeleteGallery: imgName,
         });
         return 'success';

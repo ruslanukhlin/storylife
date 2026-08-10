@@ -23,7 +23,7 @@ const Gallery: FC<{ gallery: string[]; currentUserId: string }> = ({ gallery, cu
     const [images, setImages] = useState(gallery);
     const [activeFullScreeiImg, setActiveFullScreeiImg] = useState<number | null>(null);
     const [deleteImgMutation] = useDeleteImgGalleryMutation();
-    const [errorRequest, setErrorRequest] = useState(false);
+    const [errorRequest, setErrorRequest] = useState<string | null>(null);
     const { theme } = useContext(ThemeContext);
 
     const changeFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,30 +34,45 @@ const Gallery: FC<{ gallery: string[]; currentUserId: string }> = ({ gallery, cu
             data.append('files', file);
         });
 
-        const request = await fetch(BackPort + 'user/gallery', {
-            method: 'POST',
-            headers: {
-                Authorization: 'Bearer ' + localStorage.getItem('auth_token'),
-                ContentType: 'application/json',
-            },
-            body: data,
-        });
-        if (request.status === 413) setErrorRequest(true);
+        try {
+            const request = await fetch(BackPort + 'user/gallery', {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + localStorage.getItem('auth_token'),
+                    ContentType: 'application/json',
+                },
+                body: data,
+            });
+            if (!request.ok)
+                setErrorRequest(
+                    request.status === 413
+                        ? 'Фотография слишком большая'
+                        : 'Не удалось загрузить фотографию',
+                );
+        } catch (e) {
+            console.error('Gallery upload failed', e);
+            setErrorRequest('Не удалось загрузить фотографию');
+        }
     };
 
     const deleteImg = async (imgName: string) => {
-        await deleteImgMutation({
-            variables: {
-                imgName,
-            },
-        });
+        try {
+            await deleteImgMutation({
+                variables: {
+                    imgName,
+                },
+            });
+        } catch (e) {
+            console.error('Failed to delete the gallery image', e);
+            setErrorRequest('Не удалось удалить фотографию');
+        }
     };
 
     const openImage = (index: number) => setActiveFullScreeiImg(index);
     const closeImage = () => setActiveFullScreeiImg(null);
 
     const closeRequestErrorInfo = (event: React.SyntheticEvent | Event, reason?: string) => {
-        setErrorRequest(false);
+        setErrorRequest(null);
     };
 
     useNewGallerySubscription({
@@ -84,7 +99,7 @@ const Gallery: FC<{ gallery: string[]; currentUserId: string }> = ({ gallery, cu
         <>
             <Snackbar
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-                open={errorRequest}
+                open={!!errorRequest}
                 autoHideDuration={6000}
                 onClose={closeRequestErrorInfo}>
                 <Alert
@@ -92,7 +107,7 @@ const Gallery: FC<{ gallery: string[]; currentUserId: string }> = ({ gallery, cu
                     variant="filled"
                     severity="error"
                     sx={{ width: '100%' }}>
-                    Фотография слишком большая
+                    {errorRequest}
                 </Alert>
             </Snackbar>
             {activeFullScreeiImg !== null && (

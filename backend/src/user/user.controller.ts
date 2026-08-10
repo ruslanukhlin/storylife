@@ -32,8 +32,11 @@ export class UserController {
     ) {
         const fileNames = this.fileService.saveFiles(files, FilesResourceEnum.IMAGES_GALLERY);
 
-        this.userService.addGallery(request.user.id as string, fileNames as string[]);
+        await this.userService.addGallery(request.user.id as string, fileNames as string[]);
 
-        this.userResolver.startSubsctibeGallery(request.user.id as string, fileNames as string[]);
+        await this.userResolver.startSubsctibeGallery(
+            request.user.id as string,
+            fileNames as string[],
+        );
     }
 }
