@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GraphQLError } from 'graphql';
 import { Alert, Grid, IconButton, InputAdornment, TextField } from '@mui/material';
 import { useFormik } from 'formik';
 import LoadingButton from '@mui/lab/LoadingButton';
@@ -18,7 +19,17 @@ interface ErrorsValid {
     surname?: string;
     password?: string;
     passwordRepeat?: string;
+    common?: string;
 }
+
+const extractFieldErrors = (errors: readonly GraphQLError[]): ErrorsValid => {
+    const response = (errors[0].extensions?.exception as { response?: unknown } | undefined)
+        ?.response;
+
+    if (response && typeof response === 'object') return response as ErrorsValid;
+
+    return { common: errors[0].message };
+};
 
 const Register = () => {
     const [register, { loading }] = useRegisterUserMutation({ errorPolicy: 'all' });
@@ -49,14 +60,23 @@ const Register = () => {
                 setErrors({ passwordRepeat: 'Пароли не совпадают' });
                 return;
             }
-            const request = await register({
-                variables: {
-                    registerInput: { ...data, phone },
-                },
-            });
+            let request;
+            try {
+                request = await register({
+                    variables: {
+                        registerInput: { ...data, phone },
+                    },
+                });
+            } catch (e) {
+                console.error('Registration request failed', e);
+                setErrors({ common: 'Не удалось зарегистрироваться, попробуйте позже' });
+                return;
+            }
 
-            if (request.errors)
-                setErrors((request.errors[0].extensions.exception as any).response as ErrorsValid);
+            if (request.errors) {
+                console.error('Registration failed', request.errors);
+                setErrors(extractFieldErrors(request.errors));
+            }
             if (request.data?.registerUser?.success) {
                 setSuccess(true);
                 setErrors(null);
@@ -83,6 +103,11 @@ const Register = () => {
                 {success && (
                     <Alert severity="success" style={{ marginBottom: 20 }}>
                         Регистрация прошла успешно!
+                    </Alert>
+                )}
+                {errors?.common && (
+                    <Alert severity="error" style={{ marginBottom: 20 }}>
+                        {errors.common}
                     </Alert>
                 )}
                 <Grid container columnSpacing={2}>

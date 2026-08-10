@@ -7,6 +7,7 @@ import {
     split,
 } from '@apollo/client';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
+import { onError } from '@apollo/client/link/error';
 import { PropsWithChildren } from 'react';
 import { createClient } from 'graphql-ws';
 import { authToken } from './store/auth';
@@ -56,8 +57,16 @@ const authLink = new ApolloLink((operation, forward) => {
     return forward(operation);
 });
 
+const errorLink = onError(({ operation, graphQLErrors, networkError }) => {
+    graphQLErrors?.forEach((error) =>
+        console.error(`GraphQL error in ${operation.operationName}: ${error.message}`, error),
+    );
+
+    if (networkError) console.error(`Network error in ${operation.operationName}`, networkError);
+});
+
 const client = new ApolloClient({
-    link: authLink.concat(splitLink),
+    link: ApolloLink.from([errorLink, authLink, splitLink]),
     cache: new InMemoryCache(),
     queryDeduplication: true,
 });

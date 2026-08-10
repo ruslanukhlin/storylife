@@ -47,7 +47,7 @@ export class ChatResolver {
         frendRoom.users = usersFrend;
         currentRoom.users = usersCurrent;
 
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_ROOM + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_ROOM + userId, {
             newCreateRoom: currentRoom,
         });
         return frendRoom;
@@ -63,33 +63,29 @@ export class ChatResolver {
         @CurrentUser() currentUser: ICurrentUser,
         @Args('messageInput') messageInput: MessageInput,
     ) {
-        try {
-            const { message, notification } = await this.chatService.createMessage(
-                currentUser.id,
-                messageInput,
-            );
-            this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_MESSAGE + messageInput.roomId, {
-                newMessage: message,
-            });
-            this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_NOTIFICATION + messageInput.userId, {
-                newNotification: notification,
-            });
-            return 'success';
-        } catch (e) {
-            return 'error';
-        }
+        const { message, notification } = await this.chatService.createMessage(
+            currentUser.id,
+            messageInput,
+        );
+        await this.messagePublishApi(
+            message,
+            notification,
+            messageInput.roomId,
+            messageInput.userId,
+        );
+        return 'success';
     }
 
-    messagePublishApi(
+    async messagePublishApi(
         message: Message,
         notification: MessageNotification,
         chadId: string,
         userId: string,
     ) {
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_MESSAGE + chadId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_MESSAGE + chadId, {
             newMessage: message,
         });
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_NOTIFICATION + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_NOTIFICATION + userId, {
             newNotification: notification,
         });
     }
@@ -115,7 +111,7 @@ export class ChatResolver {
             return CreateCallResult.REJECTED;
         }
         await this.chatService.changeStatusCalledUser(currentUser.id, userId, true);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_CALL + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_CALL + userId, {
             newCreteCall: result,
         });
         return CreateCallResult.SUCCESS;
@@ -134,7 +130,7 @@ export class ChatResolver {
         const { userId, ...result } = acceptCallInput;
         if (acceptCallInput.acceptCall === AcceptCall.Deny)
             await this.chatService.changeStatusCalledUser(currentUser.id, userId, false);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.ACCEPT_CALL + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.ACCEPT_CALL + userId, {
             newAcceptCall: result,
         });
         return 'success';
@@ -148,7 +144,7 @@ export class ChatResolver {
     @Mutation()
     async cancelCall(@CurrentUser() currentUser: ICurrentUser, @Args('userId') userId: string) {
         await this.chatService.changeStatusCalledUser(currentUser.id, userId, false);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.CANCEL_CALL + userId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.CANCEL_CALL + userId, {
             newCancelCall: userId,
         });
         return 'success';
@@ -163,11 +159,7 @@ export class ChatResolver {
     async deleteNotification(
         @Args('deleteInputNotification') deleteInput: DeleteInputNotification,
     ) {
-        try {
-            await this.chatService.deleteNotification(deleteInput);
-            return 'success';
-        } catch (e) {
-            return 'error';
-        }
+        await this.chatService.deleteNotification(deleteInput);
+        return 'success';
     }
 }

@@ -40,47 +40,56 @@ const BorderAvatar = styled(Box)(({ theme }) => ({
 const UserHeader: FC<{ user: UserPageInfo | TypeUser }> = ({ user }) => {
     const [userPage, setUserPage] = useState(user);
     const [setAvatar] = useSetAvatarMutation();
-    const [setBg] = useSetBgMutation({
-        errorPolicy: 'ignore',
-    });
+    const [setBg] = useSetBgMutation();
     const [showPhotoChange, setShowPhotoChange] = useState(false);
     const router = useRouter();
 
     const [showEditUser, setShowEditUser] = useState(false);
     const [showDopInfoUser, setShowDopInfoUser] = useState(false);
-    const [errorRequest, setErrorRequest] = useState(false);
+    const [errorRequest, setErrorRequest] = useState<string | null>(null);
 
     const chanheBg = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files![0];
         const reader = new FileReader();
         reader.readAsDataURL(file);
+        reader.onerror = () => {
+            console.error('Failed to read the background image', reader.error);
+            setErrorRequest('Не удалось прочитать файл');
+        };
         reader.onloadend = async () => {
+            if (reader.error) return;
             try {
                 await setBg({
                     variables: {
                         bg: reader.result as string,
                     },
                 });
-            } catch {
-                setErrorRequest(true);
+            } catch (e) {
+                console.error('Failed to update the background', e);
+                setErrorRequest('Не удалось обновить фон, возможно фотография слишком большая');
             }
         };
-        return;
     };
 
     const chanhePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files![0];
         const reader = new FileReader();
         reader.readAsDataURL(file);
+        reader.onerror = () => {
+            console.error('Failed to read the avatar image', reader.error);
+            setErrorRequest('Не удалось прочитать файл');
+        };
         reader.onloadend = async () => {
+            if (reader.error) return;
             try {
                 await setAvatar({
                     variables: {
                         avatar: reader.result as string,
                     },
                 });
-            } catch {
-                setErrorRequest(true);
+            } catch (e) {
+                console.error('Failed to update the avatar', e);
+                setErrorRequest('Не удалось обновить аватар, возможно фотография слишком большая');
             }
         };
     };
@@ -102,7 +111,7 @@ const UserHeader: FC<{ user: UserPageInfo | TypeUser }> = ({ user }) => {
     };
 
     const closeRequestErrorInfo = (event: React.SyntheticEvent | Event, reason?: string) => {
-        setErrorRequest(false);
+        setErrorRequest(null);
     };
 
     useEffect(() => {
@@ -139,8 +148,6 @@ const UserHeader: FC<{ user: UserPageInfo | TypeUser }> = ({ user }) => {
             userId: user!.id,
         },
         onData: (option) => {
-            console.log(option.data.data?.newBg);
-
             setUserPage({ ...userPage, bg: option.data.data?.newBg });
         },
     });
@@ -163,7 +170,7 @@ const UserHeader: FC<{ user: UserPageInfo | TypeUser }> = ({ user }) => {
         <div className={styles.UserHeader}>
             <Snackbar
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-                open={errorRequest}
+                open={!!errorRequest}
                 autoHideDuration={6000}
                 onClose={closeRequestErrorInfo}>
                 <Alert
@@ -171,7 +178,7 @@ const UserHeader: FC<{ user: UserPageInfo | TypeUser }> = ({ user }) => {
                     variant="filled"
                     severity="error"
                     sx={{ width: '100%' }}>
-                    Фотография слишком большая
+                    {errorRequest}
                 </Alert>
             </Snackbar>
             {showEditUser && (

@@ -1,12 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { EditUserInput, RegisterInput } from 'src/types/graphql';
 import * as bcrypt from 'bcrypt';
-import { User } from '@prisma/client';
+import { Prisma, User } from '@prisma/client';
 import { FileResourceEnum, FileService } from 'src/file/file.service';
+
+const UNIQUE_CONSTRAINT_CODE = 'P2002';
 
 @Injectable()
 export class UserService {
+    private readonly logger = new Logger(UserService.name);
+
     constructor(
         private readonly prisma: PrismaService,
         private readonly fileService: FileService,
@@ -14,13 +18,30 @@ export class UserService {
 
     async createUser(registerInput: RegisterInput) {
         try {
-            registerInput.password = bcrypt.hashSync(registerInput.password, 6);
             await this.prisma.user.create({
-                data: registerInput,
+                data: {
+                    ...registerInput,
+                    password: bcrypt.hashSync(registerInput.password, 6),
+                },
             });
             return { success: true };
-        } catch {
-            return { success: false };
+        } catch (e) {
+            if (
+                e instanceof Prisma.PrismaClientKnownRequestError &&
+                e.code === UNIQUE_CONSTRAINT_CODE
+            ) {
+                const fields = ((e.meta?.target as string[]) ?? []).reduce(
+                    (messages, field) => ({
+                        ...messages,
+                        [field]: field + ' is register',
+                    }),
+                    {},
+                );
+                throw new ConflictException(fields);
+            }
+
+            this.logger.error('Failed to create user', e instanceof Error ? e.stack : e);
+            throw e;
         }
     }
 

@@ -42,7 +42,7 @@ export class PostResolver {
         @Args('createPost') createPost: CreatePostInput,
     ) {
         const post = await this.postService.createPost(currentUser, createPost);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_POST + currentUser.id, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.NEW_POST + currentUser.id, {
             newPost: post,
         });
         return 'success';
@@ -56,7 +56,7 @@ export class PostResolver {
     @Mutation()
     async addLike(@CurrentUser() currentUser: ICurrentUser, @Args('postId') postId: string) {
         const like = await this.postService.addLike(currentUser.id, postId);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.ADD_LIKE + postId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.ADD_LIKE + postId, {
             newLike: like,
         });
         return 'success';
@@ -73,7 +73,7 @@ export class PostResolver {
         @Args('createCommentInput') createCommentInput: CreateCommentInput,
     ) {
         const comment = await this.postService.addComment(currentUser.id, createCommentInput);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.ADD_COMMENT + createCommentInput.postId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.ADD_COMMENT + createCommentInput.postId, {
             newComment: comment,
         });
         return 'success';
@@ -87,7 +87,7 @@ export class PostResolver {
     @Mutation()
     async deletePost(@Args('postId') postId: string) {
         await this.postService.deletePost(postId);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.DELETE_POST + postId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.DELETE_POST + postId, {
             newDeletePost: 'success',
         });
         return 'success';
@@ -101,7 +101,7 @@ export class PostResolver {
     @Mutation()
     async editPost(@Args('postId') postId: string, @Args('editPost') editPost: CreatePostInput) {
         const updatePost = await this.postService.editPost(postId, editPost);
-        this.pubSub.publish(SUBSCRIPTIONS_EVENT.EDIT_POST + postId, {
+        await this.pubSub.publish(SUBSCRIPTIONS_EVENT.EDIT_POST + postId, {
             newEditPost: updatePost,
         });
         return 'succeess';

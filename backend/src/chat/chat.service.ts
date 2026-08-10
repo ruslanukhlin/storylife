@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { DeleteInputNotification, MessageInput } from 'src/types/graphql';
 
@@ -113,6 +113,8 @@ export class ChatService {
                 id: userId,
             },
         });
+
+        if (!user) throw new NotFoundException(`User ${userId} not found`);
 
         return user.on_call;
     }

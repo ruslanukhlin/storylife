@@ -13,19 +13,29 @@ import style from '../components/layouts/AuthLayout/AuthLayout.module.scss';
 const Login = () => {
     const [phone, setPhone] = useState('');
     const [login, { loading }] = useLoginUserMutation({ errorPolicy: 'all' });
-    const [errLogin, setErrLogin] = useState(false);
+    const [errLogin, setErrLogin] = useState<string | null>(null);
 
     const formik = useFormik({
         initialValues: { password: '', remember: false },
         onSubmit: async ({ password, remember }) => {
-            const request = await login({
-                variables: {
-                    loginInput: { phone, password },
-                },
-            });
+            let request;
+            try {
+                request = await login({
+                    variables: {
+                        loginInput: { phone, password },
+                    },
+                });
+            } catch (e) {
+                console.error('Login request failed', e);
+                setErrLogin('Не удалось войти, попробуйте позже');
+                setTimeout(() => setErrLogin(null), 5000);
+                return;
+            }
+
             if (request.errors) {
-                setErrLogin(true);
-                setTimeout(() => setErrLogin(false), 5000);
+                console.error('Login failed', request.errors);
+                setErrLogin('Неверный логин или пароль!');
+                setTimeout(() => setErrLogin(null), 5000);
             }
 
             if (request.data) {
@@ -53,7 +63,7 @@ const Login = () => {
                 <h1 className={style.AuthTitle}>Авторизация</h1>
                 {errLogin && (
                     <Alert severity="error" style={{ marginBottom: 20 }}>
-                        Неверный логин или пароль!
+                        {errLogin}
                     </Alert>
                 )}
                 <TextField

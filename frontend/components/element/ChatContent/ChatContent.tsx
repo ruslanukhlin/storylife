@@ -67,7 +67,7 @@ const ChatContent = () => {
     const [messages, setMessages] = useState<MessageType[]>([]);
     const [call, setCall] = useState<{ usingVideo: boolean } | null>(null);
     const [files, setFiles] = useState<FileList | null>(null);
-    const [errorRequest, setErrorRequest] = useState(false);
+    const [errorRequest, setErrorRequest] = useState<string | null>(null);
     const [callErr, setCallErr] = useState<string | null>(null);
 
     const [getMessages] = useGetMessagesLazyQuery();
@@ -101,28 +101,46 @@ const ChatContent = () => {
             data.append('roomId', chatId);
             data.append('txt', message);
             data.append('userId', frend?.id!);
-            const response = await fetch(BackPort + 'chat', {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + localStorage.getItem('auth_token'),
-                    ContentType: 'application/json',
-                },
-                body: data,
-            });
-            if (response.status === 413) {
-                setErrorRequest(true);
+            try {
+                const response = await fetch(BackPort + 'chat', {
+                    method: 'POST',
+                    headers: {
+                        Authorization: 'Bearer ' + localStorage.getItem('auth_token'),
+                        ContentType: 'application/json',
+                    },
+                    body: data,
+                });
+                if (!response.ok) {
+                    setFiles(null);
+                    setErrorRequest(
+                        response.status === 413
+                            ? 'Фотография слишком большая'
+                            : 'Не удалось отправить сообщение',
+                    );
+                    return;
+                }
+            } catch (e) {
+                console.error('Failed to send the message with files', e);
                 setFiles(null);
+                setErrorRequest('Не удалось отправить сообщение');
+                return;
             }
         } else if (message.replace(/\s+/g, '')) {
-            await createMessage({
-                variables: {
-                    messageInput: {
-                        roomId: chatId,
-                        txt: message,
-                        userId: frend?.id!,
+            try {
+                await createMessage({
+                    variables: {
+                        messageInput: {
+                            roomId: chatId,
+                            txt: message,
+                            userId: frend?.id!,
+                        },
                     },
-                },
-            });
+                });
+            } catch (e) {
+                console.error('Failed to send the message', e);
+                setErrorRequest('Не удалось отправить сообщение');
+                return;
+            }
         }
         setMessage('');
         document.documentElement.scrollTop = document.documentElement.scrollHeight;
@@ -137,22 +155,30 @@ const ChatContent = () => {
             setCallErr('На устройстве должны быть видео и аудио записываюшее устройства!');
             return;
         }
-        const { data } = await createCall({
-            variables: {
-                createCallInput: {
-                    chatId,
-                    userId: frend?.id!,
-                    usingVideo,
+
+        let data;
+        try {
+            ({ data } = await createCall({
+                variables: {
+                    createCallInput: {
+                        chatId,
+                        userId: frend?.id!,
+                        usingVideo,
+                    },
                 },
-            },
-        });
+            }));
+        } catch (e) {
+            console.error('Failed to create the call', e);
+            setCallErr('Не удалось позвонить, попробуйте позже');
+            return;
+        }
+
         if (data?.createCall === CreateCallResult.Success) setCall({ usingVideo });
         else setCallErr('Ваш собеседних уже разговаривает с кем-то');
     };
 
     const changeFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFiles(e.target.files);
-        console.log(files);
     };
 
     useNewMessageSubscription({
@@ -185,7 +211,7 @@ const ChatContent = () => {
     };
 
     const closeRequestErrorInfo = (event: React.SyntheticEvent | Event, reason?: string) => {
-        setErrorRequest(false);
+        setErrorRequest(null);
     };
 
     useLayoutEffect(() => {
@@ -197,12 +223,17 @@ const ChatContent = () => {
     useEffect(() => {
         setFrend(chatData().find((chat) => chat?.id === chatId)?.users![0]!);
         (async () => {
-            const { data } = await getMessages({
-                variables: { roomId: chatId },
-                fetchPolicy: 'network-only',
-            });
+            try {
+                const { data } = await getMessages({
+                    variables: { roomId: chatId },
+                    fetchPolicy: 'network-only',
+                });
 
-            setMessages(data!.getMessages!);
+                setMessages(data?.getMessages ?? []);
+            } catch (e) {
+                console.error('Failed to load the messages', e);
+                setErrorRequest('Не удалось загрузить сообщения');
+            }
         })();
     }, [chatId]);
 
@@ -229,7 +260,7 @@ const ChatContent = () => {
         <div className={styles.ChatContent}>
             <Snackbar
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-                open={errorRequest}
+                open={!!errorRequest}
                 autoHideDuration={6000}
                 onClose={closeRequestErrorInfo}>
                 <Alert
@@ -237,7 +268,7 @@ const ChatContent = () => {
                     variant="filled"
                     severity="error"
                     sx={{ width: '100%' }}>
-                    Фотография слишком большая
+                    {errorRequest}
                 </Alert>
             </Snackbar>
             {call && (
