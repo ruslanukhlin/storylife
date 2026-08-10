@@ -1,72 +1,81 @@
-import { Injectable } from '@nestjs/common';
-import * as fs from 'fs';
-import { v4 } from 'uuid';
-import * as path from 'path';
+import { Injectable } from "@nestjs/common";
+import * as fs from "fs";
+import { v4 } from "uuid";
+import * as path from "path";
 
 export enum FileResourceEnum {
-    POST = 'POST',
-    AVATAR = 'AVATAR',
-    BG = 'BG',
+  POST = "POST",
+  AVATAR = "AVATAR",
+  BG = "BG",
 }
 
 export enum FilesResourceEnum {
-    MESSAGES_FILE = 'MESSAGES_FILE',
-    IMAGES_GALLERY = 'IMAGES_GALLERY',
+  MESSAGES_FILE = "MESSAGES_FILE",
+  IMAGES_GALLERY = "IMAGES_GALLERY",
 }
 
-export type FilesNameMessages = Array<{ basicName: string; generateName: string }>;
+export type FilesNameMessages = Array<{
+  basicName: string;
+  generateName: string;
+}>;
 
 type FilesName = FilesNameMessages | string[];
 
 @Injectable()
 export class FileService {
-    saveFile(img: string, type: FileResourceEnum) {
-        const fileExpansion = img.substring(img.indexOf('/') + 1, img.indexOf(';'));
+  private write(
+    type: FileResourceEnum | FilesResourceEnum,
+    fileExpansion: string,
+    content: string | Buffer,
+    options?: fs.WriteFileOptions,
+  ) {
+    const fileName = v4() + "." + fileExpansion;
+    const filePath = path.resolve(
+      __dirname,
+      "..",
+      "..",
+      "public",
+      "img",
+      type.toLowerCase(),
+    );
 
-        const fileName = v4() + '.' + fileExpansion;
-        const filePath = path.resolve(__dirname, '..', '..', 'public', 'img', type.toLowerCase());
-
-        if (!fs.existsSync(filePath)) {
-            fs.mkdirSync(filePath, { recursive: true });
-        }
-
-        const imageFormatBase64 = img.split(',', 2)[1];
-
-        fs.writeFileSync(path.resolve(filePath, fileName), imageFormatBase64, {
-            encoding: 'base64',
-        });
-
-        return fileName;
+    if (!fs.existsSync(filePath)) {
+      fs.mkdirSync(filePath, { recursive: true });
     }
 
-    saveFiles(files: Array<Express.Multer.File>, type: FilesResourceEnum): FilesName {
-        const fileNames: FilesName = [];
-        files.forEach((file) => {
-            const fileExpansion = file.originalname.split('.').pop();
+    fs.writeFileSync(path.resolve(filePath, fileName), content, options);
 
-            const fileName = v4() + '.' + fileExpansion;
+    return fileName;
+  }
 
-            const filePath = path.resolve(
-                __dirname,
-                '..',
-                '..',
-                'public',
-                'img',
-                type.toLowerCase(),
-            );
+  saveFile(img: string, type: FileResourceEnum) {
+    const fileExpansion = img.substring(img.indexOf("/") + 1, img.indexOf(";"));
+    const imageFormatBase64 = img.split(",", 2)[1];
 
-            if (!fs.existsSync(filePath)) {
-                fs.mkdirSync(filePath, { recursive: true });
-            }
+    return this.write(type, fileExpansion, imageFormatBase64, {
+      encoding: "base64",
+    });
+  }
 
-            fs.writeFileSync(path.resolve(filePath, fileName), file.buffer);
-            if (type === FilesResourceEnum.MESSAGES_FILE)
-                (fileNames as FilesNameMessages).push({
-                    basicName: file.originalname,
-                    generateName: fileName,
-                });
-            else (fileNames as string[]).push(fileName);
+  saveFiles(
+    files: Array<Express.Multer.File>,
+    type: FilesResourceEnum,
+  ): FilesName {
+    const fileNames: FilesName = [];
+    files.forEach((file) => {
+      const fileName = this.write(
+        type,
+        file.originalname.split(".").pop(),
+        file.buffer,
+      );
+
+      if (type === FilesResourceEnum.MESSAGES_FILE)
+        (fileNames as FilesNameMessages).push({
+          basicName: file.originalname,
+          generateName: fileName,
         });
-        return fileNames;
-    }
+      else (fileNames as string[]).push(fileName);
+    });
+    return fileNames;
+  }
 }

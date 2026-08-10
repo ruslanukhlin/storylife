@@ -1,18 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Injectable } from "@nestjs/common";
+import { UserService } from "src/user/user.service";
 
 @Injectable()
 export class CallService {
-    constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly userService: UserService) {}
 
-    async removeCallStatusUsers(userId: string, frendId: string) {
-        await this.prisma.user.updateMany({
-            where: {
-                OR: [{ id: userId }, { id: frendId }],
-            },
-            data: {
-                on_call: false,
-            },
-        });
-    }
+  async removeCallStatusUsers(userId: string, frendId: string) {
+    await this.userService.setUsersCallStatus(userId, frendId, false);
+  }
 }
