@@ -5,6 +5,25 @@ import * as bcrypt from 'bcrypt';
 import { User } from '@prisma/client';
 import { FileResourceEnum, FileService } from 'src/file/file.service';
 
+const USER_PUBLIC_SELECT = {
+    id: true,
+    login: true,
+    name: true,
+    surname: true,
+    patronymic: true,
+    about_me: true,
+    email: true,
+    place_work: true,
+    birthday: true,
+    phone: true,
+    created_at: true,
+    bg: true,
+    img: true,
+    is_onlite: true,
+    on_call: true,
+    gallery: true,
+} as const;
+
 @Injectable()
 export class UserService {
     constructor(
@@ -33,7 +52,8 @@ export class UserService {
     async findId(id: string) {
         return await this.prisma.user.findFirst({
             where: { id },
-            include: {
+            select: {
+                ...USER_PUBLIC_SELECT,
                 message_notifications: {
                     include: {
                         chat: true,
@@ -57,12 +77,13 @@ export class UserService {
     async getUsers(id: string, search: string | null, paginIter: number) {
         if (!search)
             return await this.prisma
-                .$queryRaw`SELECT * FROM public."User" WHERE id != ${id} OFFSET ${
+                .$queryRaw`SELECT id, login, name, surname, patronymic, about_me, email, place_work, birthday, phone, created_at, bg, img, is_onlite, on_call, gallery FROM public."User" WHERE id != ${id} OFFSET ${
                 paginIter * 10
             } LIMIT 10`;
         else {
             search += '%';
-            return await this.prisma.$queryRaw`SELECT *
+            return await this.prisma
+                .$queryRaw`SELECT id, login, name, surname, patronymic, about_me, email, place_work, birthday, phone, created_at, bg, img, is_onlite, on_call, gallery
                 FROM public."User" WHERE id != ${id} AND 
                 (login LIKE ${search} OR name Like ${search} 
                 OR surname LIKE ${search} OR patronymic 

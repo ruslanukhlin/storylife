@@ -298,7 +298,6 @@ export class User {
     place_work?: Nullable<string>;
     birthday?: Nullable<string>;
     phone: string;
-    password: string;
     created_at: string;
     is_onlite: boolean;
     img?: Nullable<string>;

@@ -31,8 +31,8 @@ export class ChatResolver {
     ) {}
 
     @Query()
-    getMessages(@Args('roomId') roomId: string) {
-        return this.chatService.getMessages(roomId);
+    getMessages(@CurrentUser() currentUser: ICurrentUser, @Args('roomId') roomId: string) {
+        return this.chatService.getMessages(roomId, currentUser.id);
     }
 
     @Mutation()
@@ -161,10 +161,11 @@ export class ChatResolver {
 
     @Mutation()
     async deleteNotification(
+        @CurrentUser() currentUser: ICurrentUser,
         @Args('deleteInputNotification') deleteInput: DeleteInputNotification,
     ) {
         try {
-            await this.chatService.deleteNotification(deleteInput);
+            await this.chatService.deleteNotification(deleteInput, currentUser.id);
             return 'success';
         } catch (e) {
             return 'error';

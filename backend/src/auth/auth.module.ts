@@ -6,6 +6,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { LocalStrategy } from './strategy/local.strategy';
 import { UserModule } from 'src/user/user.module';
 import { JwtStrategy } from './strategy/jwt.strategy';
+import { getJwtSecret } from 'src/config/security.config';
 
 @Module({
     imports: [
@@ -13,7 +14,8 @@ import { JwtStrategy } from './strategy/jwt.strategy';
         UserModule,
         JwtModule.registerAsync({
             useFactory: () => ({
-                secret: process.env.JWT_SECTET,
+                secret: getJwtSecret(),
+                signOptions: { expiresIn: process.env.JWT_EXPIRES_IN ?? '7d' },
             }),
         }),
     ],

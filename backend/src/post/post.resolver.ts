@@ -85,8 +85,8 @@ export class PostResolver {
     }
 
     @Mutation()
-    async deletePost(@Args('postId') postId: string) {
-        await this.postService.deletePost(postId);
+    async deletePost(@CurrentUser() currentUser: ICurrentUser, @Args('postId') postId: string) {
+        await this.postService.deletePost(postId, currentUser.id);
         this.pubSub.publish(SUBSCRIPTIONS_EVENT.DELETE_POST + postId, {
             newDeletePost: 'success',
         });
@@ -99,8 +99,12 @@ export class PostResolver {
     }
 
     @Mutation()
-    async editPost(@Args('postId') postId: string, @Args('editPost') editPost: CreatePostInput) {
-        const updatePost = await this.postService.editPost(postId, editPost);
+    async editPost(
+        @CurrentUser() currentUser: ICurrentUser,
+        @Args('postId') postId: string,
+        @Args('editPost') editPost: CreatePostInput,
+    ) {
+        const updatePost = await this.postService.editPost(postId, currentUser.id, editPost);
         this.pubSub.publish(SUBSCRIPTIONS_EVENT.EDIT_POST + postId, {
             newEditPost: updatePost,
         });

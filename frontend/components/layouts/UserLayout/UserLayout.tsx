@@ -127,6 +127,12 @@ const UserLayout: FC<{ children: ReactNode }> = ({ children }) => {
     useEffect(() => {
         SocketIo(
             io(SocketIoPort, {
+                auth: {
+                    token:
+                        typeof localStorage !== 'undefined'
+                            ? localStorage.getItem('auth_token')
+                            : null,
+                },
                 query: {
                     userId: userData()?.id,
                 },

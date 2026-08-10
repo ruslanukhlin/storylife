@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { DeleteInputNotification, MessageInput } from 'src/types/graphql';
 
@@ -6,7 +6,23 @@ import { DeleteInputNotification, MessageInput } from 'src/types/graphql';
 export class ChatService {
     constructor(private readonly prisma: PrismaService) {}
 
-    getMessages(roomId: string) {
+    async assertChatMember(roomId: string, userId: string) {
+        const chat = await this.prisma.chat.findFirst({
+            where: {
+                id: roomId,
+                users: {
+                    some: { id: userId },
+                },
+            },
+            select: { id: true },
+        });
+
+        if (!chat) throw new ForbiddenException('Нет доступа к этому чату');
+    }
+
+    async getMessages(roomId: string, userId: string) {
+        await this.assertChatMember(roomId, userId);
+
         return this.prisma.message.findMany({
             where: {
                 chat_id: roomId,
@@ -35,6 +51,8 @@ export class ChatService {
         messageInput: MessageInput,
         files: Array<{ basicName: string; generateName: string }> = [],
     ) {
+        await this.assertChatMember(messageInput.roomId, userId);
+
         const message = await this.prisma.message.create({
             data: {
                 text: messageInput.txt,
@@ -91,9 +109,9 @@ export class ChatService {
         return { message, notification };
     }
 
-    async deleteNotification(deleteInput: DeleteInputNotification) {
+    async deleteNotification(deleteInput: DeleteInputNotification, userId: string) {
         await this.prisma
-            .$queryRaw`update "MessageNotification" set messages_id = array_remove(messages_id, ${deleteInput.messageId})`;
+            .$queryRaw`update "MessageNotification" set messages_id = array_remove(messages_id, ${deleteInput.messageId}) WHERE id = ${deleteInput.notificationId} AND user_id = ${userId}`;
     }
 
     async changeStatusCalledUser(userId: string, frendId: string, on_call: boolean) {

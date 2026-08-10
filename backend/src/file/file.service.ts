@@ -18,10 +18,25 @@ export type FilesNameMessages = Array<{ basicName: string; generateName: string 
 
 type FilesName = FilesNameMessages | string[];
 
+const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'];
+const DEFAULT_EXTENSION = 'bin';
+
+function normalizeExtension(rawExtension: string, allowed?: string[]) {
+    const extension = (rawExtension ?? '').toLowerCase();
+
+    if (!/^[a-z0-9]{1,10}$/.test(extension)) return DEFAULT_EXTENSION;
+    if (allowed && !allowed.includes(extension)) return DEFAULT_EXTENSION;
+
+    return extension;
+}
+
 @Injectable()
 export class FileService {
     saveFile(img: string, type: FileResourceEnum) {
-        const fileExpansion = img.substring(img.indexOf('/') + 1, img.indexOf(';'));
+        const fileExpansion = normalizeExtension(
+            img.substring(img.indexOf('/') + 1, img.indexOf(';')),
+            ALLOWED_IMAGE_EXTENSIONS,
+        );
 
         const fileName = v4() + '.' + fileExpansion;
         const filePath = path.resolve(__dirname, '..', '..', 'public', 'img', type.toLowerCase());
@@ -41,8 +56,8 @@ export class FileService {
 
     saveFiles(files: Array<Express.Multer.File>, type: FilesResourceEnum): FilesName {
         const fileNames: FilesName = [];
-        files.forEach((file) => {
-            const fileExpansion = file.originalname.split('.').pop();
+        (files ?? []).forEach((file) => {
+            const fileExpansion = normalizeExtension(file.originalname.split('.').pop());
 
             const fileName = v4() + '.' + fileExpansion;
 
@@ -62,7 +77,7 @@ export class FileService {
             fs.writeFileSync(path.resolve(filePath, fileName), file.buffer);
             if (type === FilesResourceEnum.MESSAGES_FILE)
                 (fileNames as FilesNameMessages).push({
-                    basicName: file.originalname,
+                    basicName: path.basename(file.originalname),
                     generateName: fileName,
                 });
             else (fileNames as string[]).push(fileName);

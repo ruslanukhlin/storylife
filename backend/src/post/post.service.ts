@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FileResourceEnum, FileService } from 'src/file/file.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCommentInput, CreatePostInput } from 'src/types/graphql';
@@ -141,7 +141,19 @@ export class PostService {
         });
     }
 
-    async deletePost(id: string) {
+    private async assertPostOwner(id: string, userId: string) {
+        const post = await this.prisma.post.findFirst({
+            where: { id },
+            select: { user_id: true },
+        });
+
+        if (!post) throw new NotFoundException('Пост не найден');
+        if (post.user_id !== userId) throw new ForbiddenException('Нет доступа к этому посту');
+    }
+
+    async deletePost(id: string, userId: string) {
+        await this.assertPostOwner(id, userId);
+
         return await this.prisma.post.delete({
             where: {
                 id,
@@ -149,7 +161,9 @@ export class PostService {
         });
     }
 
-    async editPost(id: string, editData: CreatePostInput) {
+    async editPost(id: string, userId: string, editData: CreatePostInput) {
+        await this.assertPostOwner(id, userId);
+
         const { img, changePhoto, ...anotherData } = editData;
         if (!changePhoto) {
             return await this.prisma.post.update({
